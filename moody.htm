@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moodle Renderer – Casualties: Unknown</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font: 14px/1.4 system-ui, sans-serif;
+      margin: 0;
+      padding: 1rem;
+      max-width: 960px;
+      margin-inline: auto;
+    }
+
+    h1 {
+      font-size: 1.3rem;
+      margin: 0 0 .25rem;
+    }
+
+    h2 {
+      font-size: 1rem;
+      margin: 1rem 0 .4rem;
+      border-bottom: 1px solid #8884;
+      padding-bottom: .2rem;
+    }
+
+    .sub {
+      color: #888;
+      margin: 0 0 1rem;
+    }
+
+    .cols {
+      display: grid;
+      grid-template-columns: minmax(260px, 340px) 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 700px) {
+      .cols {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    label.row {
+      display: block;
+      margin: .5rem 0 .15rem;
+      font-weight: 600;
+    }
+
+    .inline {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      margin: .3rem 0;
+    }
+
+    .inline label {
+      font-weight: normal;
+    }
+
+    input[type=text],
+    select,
+    button {
+      font: inherit;
+      padding: .3rem .5rem;
+    }
+
+    input[type=text] {
+      width: 100%;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: .5;
+    }
+
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem;
+      margin: .5rem 0;
+    }
+
+    /* dropdown */
+    .dd {
+      position: relative;
+    }
+
+    .dd>button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      text-align: left;
+    }
+
+    .dd>button .caret {
+      margin-left: auto;
+    }
+
+    .dd-panel {
+      position: absolute;
+      z-index: 10;
+      left: 0;
+      right: 0;
+      top: 100%;
+      max-height: 22rem;
+      overflow-y: auto;
+      background: Canvas;
+      color: CanvasText;
+      border: 1px solid #888;
+      box-shadow: 0 4px 12px #0006;
+      display: none;
+    }
+
+    .dd.open .dd-panel {
+      display: block;
+    }
+
+    .dd-panel h4 {
+      margin: 0;
+      padding: .25rem .5rem;
+      background: #8883;
+      font-size: .8rem;
+    }
+
+    .dd-item {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      padding: 2px .5rem;
+      cursor: pointer;
+    }
+
+    .dd-item:hover,
+    .dd-item.sel {
+      background: #48f4;
+    }
+
+    .thumb {
+      width: 40px;
+      height: 40px;
+      flex: none;
+      background: #1b1b1b;
+      image-rendering: pixelated;
+    }
+
+
+    /* preview */
+    #stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      padding: 1rem;
+      border: 1px solid #8886;
+      overflow: auto;
+      background: repeating-conic-gradient(#3a3a3a 0 25%, #2c2c2c 0 50%) 0 0 / 20px 20px;
+    }
+
+    #stage.solid {
+      background: var(--bg);
+    }
+
+    #preview {
+      display: block;
+      max-width: none;
+    }
+
+    .scrub {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      margin-top: .5rem;
+    }
+
+    .scrub input[type=range] {
+      flex: 1;
+    }
+
+    .small {
+      font-size: .85rem;
+      color: #888;
+    }
+
+    #status {
+      min-height: 1.4em;
+    }
+
+    footer {
+      margin-top: 2rem;
+      padding-top: .75rem;
+      border-top: 1px solid #8884;
+      font-size: .85rem;
+      color: #888;
+    }
+
+    footer a {
+      color: inherit;
+    }
+
+    details {
+      margin-top: .5rem;
+    }
+  </style>
+</head>
+
+<body>
+  <p class="sub">mostly did use claude for this because i'm a lazy shit, sorry not sorry</p>
+
+  <div class="cols">
+    <div id="controls">
+      <h2>Components</h2>
+      <label class="row">Preset moodle</label>
+      <div class="dd" id="ddPreset"></div>
+      <label class="row">Background</label>
+      <div class="dd" id="ddBg"></div>
+      <label class="row">Icon</label>
+      <div class="dd" id="ddFg"></div>
+      <div class="inline" style="margin-top:.6rem"><input type="checkbox" id="crit"><label for="crit">Critical (pulsing
+          red glow behind the moodle)</label></div>
+      <div class="inline"><input type="checkbox" id="bounce"><label for="bounce">Bounce</label></div>
+
+      <h2>Custom assets</h2>
+      <p class="small" style="margin:.2rem 0">Download all assets, edit them, then upload them back. A file with the
+        same name as an existing asset replaces it; any other name is added under “Custom”. Icons: 20×20 (or 28–30 for
+        large moodles). Backgrounds: 20×20.</p>
+      <div class="btns">
+        <button id="dlAssets">Download assets (.zip)</button>
+        <button id="upBg">Upload backgrounds…</button>
+        <button id="upFg">Upload icons…</button>
+        <button id="resetAssets">Reset assets</button>
+      </div>
+      <input type="file" id="fileBg" accept="image/*" multiple hidden>
+      <input type="file" id="fileFg" accept="image/*" multiple hidden>
+    </div>
+
+    <div>
+      <h2>Preview</h2>
+      <div id="stage"><canvas id="preview"></canvas></div>
+      <div class="scrub" id="scrub" hidden>
+        <button id="play">Pause</button>
+        <input type="range" id="frame" min="0" max="0" value="0">
+        <span id="frameLbl" class="small"></span>
+      </div>
+
+      <h2>Export</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.3rem .8rem">
+        <div><label class="row" for="scale">Scale</label>
+          <select id="scale">
+            <option value="0.416667">Native (20px)</option>
+            <option value="1">1× (48px)</option>
+            <option value="2">2×</option>
+            <option value="4" selected>4×</option>
+            <option value="8">8×</option>
+            <option value="16">16×</option>
+          </select>
+        </div>
+        <div><label class="row" for="pad">Padding (px at 1×)</label>
+          <input type="text" id="pad" value="24" inputmode="numeric">
+        </div>
+        <div><label class="row" for="delay">GIF frame delay</label>
+          <select id="delay">
+            <option value="10">10 cs (10 fps)</option>
+            <option value="5">5 cs (20 fps)</option>
+            <option value="4" selected>4 cs (25 fps)</option>
+            <option value="3">3 cs (33 fps)</option>
+            <option value="2">2 cs (50 fps)</option>
+          </select>
+        </div>
+      </div>
+      <div class="inline"><input type="checkbox" id="transp" checked><label for="transp">Transparent background</label>
+        <input type="color" id="bgColor" value="#1b1b1b"><span class="small">(GIF: edges are blended into this
+          colour)</span>
+      </div>
+      <div class="btns">
+        <button id="dlPng">Download PNG</button>
+        <button id="dlGif">Download GIF (animated)</button>
+      </div>
+      <div id="status" class="small"></div>
+      <details>
+        <summary class="small">Animation notes</summary>
+        <p class="small">Both effects follow the wiki’s <code>cu-moodle-bounce</code> keyframes (1.047s period): bounce
+          is a 3.6px sine, and the critical glow is a red drop-shadow whose strength and blur pulse on the same cycle,
+          centered on the moodle.</p>
+      </details>
+    </div>
+  </div>
+
+  <footer>
+    <p><strong>Attribution.</strong> Moodle images, names, categories and animation timing come from the
+      <a href="https://casualtiesunknown.miraheze.org/wiki/Moodles">Moodles</a> page and its gadget CSS on the
+      <a href="https://casualtiesunknown.miraheze.org/">Casualties: Unknown Wiki</a>, © the wiki’s contributors
+      (<a href="https://casualtiesunknown.miraheze.org/w/index.php?title=Moodles&amp;action=history">page history</a>),
+      licensed under
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> unless otherwise noted on individual
+      files.
+      Changes: rewritten as a canvas renderer with PNG/GIF export and custom-asset support. This page and anything you
+      export using the wiki assets should be shared under the same license, with attribution.
+      Unofficial fan tool, not affiliated with the game’s developers. Images are loaded live from
+      <code>static.wikitide.net</code>.
+    </p>
+  </footer>
+
+  <script>
+    const BGS = [["MoodleMood1.png", "b/bc", "Mood 1 (black)", "Round"], ["MoodleMood2.png", "4/41", "Mood 2 (maroon)", "Round"], ["MoodleMood3.png", "1/19", "Mood 3 (red)", "Round"], ["MoodleMood4.png", "4/4a", "Mood 4 (bright red)", "Round"], ["MoodleMood5.png", "c/ca", "Mood 5 (dark green)", "Rectangular"], ["MoodleMood6.png", "3/3b", "Mood 6 (green)", "Rectangular"], ["MoodleMood7.png", "f/f5", "Mood 7 (light green)", "Rectangular"], ["MoodleMood8.png", "5/54", "Mood 8 (teal)", "Rectangular"], ["MoodleMoodProsthetic.png", "2/2f", "Prosthetic (purple)", "Special"], ["MoodleMoodLast.png", "e/e7", "Last stand (blue)", "Special"]];
+    const FGS = [["MoodleSad.png", "5/56", "Mental \u203a Mood"], ["MoodleGloomy.png", "7/7e", "Mental \u203a Mood"], ["MoodleDepression.png", "e/e0", "Mental \u203a Mood"], ["MoodleMiserable.png", "f/f7", "Mental \u203a Mood"], ["MoodleHappy.png", "6/67", "Mental \u203a Mood"], ["MoodleTrauma.png", "8/89", "Mental \u203a Trauma"], ["MoodleHollow.png", "3/35", "Mental \u203a Hollow"], ["MoodleTired.png", "b/bc", "Energy"], ["MoodleAsleep.png", "2/28", "Energy"], ["MoodleBadsleep.png", "f/f5", "Energy"], ["MoodleEnergized.png", "b/b4", "Energy"], ["MoodleStimulants.png", "7/7e", "Energy"], ["MoodleExertion.png", "6/6b", "Exertion"], ["MoodleHunger.png", "2/25", "Nutrition \u203a Hunger"], ["MoodleThirst.png", "2/2b", "Nutrition \u203a Thirst"], ["MoodleOverhydrated.png", "a/a3", "Nutrition \u203a Thirst"], ["MoodleSick.png", "e/e1", "Nutrition \u203a Sickness"], ["MoodleUnderweight.png", "5/54", "Nutrition \u203a Body mass"], ["MoodleOverweight.png", "c/c0", "Nutrition \u203a Body mass"], ["MoodleCold.png", "1/12", "Temperature"], ["MoodleHot.png", "4/44", "Temperature"], ["MoodleEncumbered.png", "8/80", "Encumbrance"], ["MoodleWet.png", "9/94", "Hygiene"], ["MoodleDirty.png", "5/5b", "Hygiene"], ["MoodleFightorflight.png", "f/f8", "Heart"], ["MoodleArrythmia.png", "f/f4", "Heart"], ["MoodleCardiacarrest.png", "0/07", "Heart"], ["MoodleBradycardia.png", "8/83", "Heart"], ["MoodleTachycardia.png", "9/9d", "Heart"], ["MoodlePalpitations.png", "e/ed", "Heart"], ["MoodleSmallbleeding.png", "f/fc", "Blood \u203a Bleeding"], ["MoodleBleeding.png", "1/1f", "Blood \u203a Bleeding"], ["MoodleHeavybleeding.png", "2/21", "Blood \u203a Bleeding"], ["MoodleMaxbleeding.png", "9/9e", "Blood \u203a Bleeding"], ["MoodleInternalBleed.png", "2/2d", "Blood \u203a Bleeding"], ["MoodleHypotension.png", "2/2d", "Blood \u203a Blood pressure"], ["MoodleHypertension.png", "7/74", "Blood \u203a Blood pressure"], ["MoodleConfused.png", "f/fd", "Consciousness"], ["MoodleUnconscious.png", "b/b5", "Consciousness"], ["MoodleConcussion.png", "4/40", "Consciousness"], ["MoodleOxygen.png", "7/71", "Oxygen"], ["MoodleDrugoverdose.png", "f/f3", "Drugs"], ["MoodleOverdose.png", "6/60", "Drugs \u203a Opioid"], ["MoodleWithdrawal.png", "9/9d", "Drugs \u203a Opioid"], ["MoodleIrradiated.png", "6/6d", "Radiation"], ["MoodleBarotrauma.png", "5/5f", "Pressure"], ["MoodlePain.png", "5/58", "Injuries \u203a Pain"], ["MoodleShock.png", "1/14", "Injuries \u203a Pain"], ["MoodleHypoventilation.png", "3/36", "Injuries \u203a Lungs"], ["MoodleHemothorax.png", "9/98", "Injuries \u203a Lungs"], ["MoodlePulmonaryembolism.png", "9/9f", "Injuries \u203a Lungs"], ["MoodleCantbreathe.png", "5/56", "Injuries \u203a Lungs"], ["MoodleThoraxdestroyed.png", "6/60", "Injuries \u203a Lungs"], ["MoodleBrokenbone.png", "4/4e", "Injuries \u203a Physical injuries"], ["MoodleBrokenneck.png", "7/7e", "Injuries \u203a Physical injuries"], ["MoodleBrokenribs.png", "9/91", "Injuries \u203a Physical injuries"], ["MoodleDislocation.png", "3/32", "Injuries \u203a Physical injuries"], ["MoodleDislocatedjaw.png", "b/b6", "Injuries \u203a Physical injuries"], ["MoodleDislocatedspine.png", "d/dd", "Injuries \u203a Physical injuries"], ["MoodleRippedjaw.png", "f/fc", "Injuries \u203a Physical injuries"], ["MoodleRippedeye.png", "7/7a", "Injuries \u203a Physical injuries"], ["MoodleAmputation.png", "5/59", "Injuries \u203a Physical injuries"], ["MoodleClawdamage.png", "4/44", "Injuries \u203a Claws"], ["MoodleKeratinbooster.png", "d/db", "Injuries \u203a Claws"], ["MoodleProsthetic.png", "f/fe", "Injuries \u203a Prosthetics"], ["MoodleLoosescrews.png", "c/cb", "Injuries \u203a Prosthetics"], ["MoodleBentprosthesis.png", "0/06", "Injuries \u203a Prosthetics"], ["MoodleSeverematerialloss.png", "5/51", "Injuries \u203a Prosthetics"], ["MoodleRnrs.png", "2/25", "Injuries \u203a Brain"], ["MoodleBraindamage.png", "8/83", "Injuries \u203a Brain"], ["MoodleStroke.png", "e/e6", "Injuries \u203a Brain"], ["MoodleHearingloss.png", "b/bd", "Injuries \u203a Hearing loss"], ["MoodleHighimmunity.png", "e/ef", "Infections"], ["MoodleLowimmunity.png", "c/c8", "Infections"], ["MoodleInfected.png", "8/82", "Infections"], ["MoodleSepsis.png", "b/b9", "Infections"], ["MoodleVenom.png", "b/b3", "Infections \u203a Toxicosis"], ["MoodleImpairedspeech.png", "6/6d", "Impaired speech"], ["MoodleLastleg.png", "b/b8", "Last stand"], ["MoodleImpendingdoom.png", "2/2d", "Impending doom"], ["MoodleHorrified.png", "6/6c", "Impending doom"], ["MoodleFocused.png", "b/b6", "Impending doom"], ["MoodleCargo.png", "f/ff", "Late game"]];
+    const PRESETS = [["Feeling down", "MoodleMood1.png", "MoodleSad.png", false, "Mental › Mood"], ["Gloomy", "MoodleMood2.png", "MoodleGloomy.png", false, "Mental › Mood"], ["Depressed", "MoodleMood3.png", "MoodleDepression.png", false, "Mental › Mood"], ["Miserable", "MoodleMood4.png", "MoodleMiserable.png", false, "Mental › Mood"], ["Satisfied", "MoodleMood5.png", "MoodleHappy.png", false, "Mental › Mood"], ["Excited", "MoodleMood6.png", "MoodleHappy.png", false, "Mental › Mood"], ["Happy", "MoodleMood7.png", "MoodleHappy.png", false, "Mental › Mood"], ["Gleeful", "MoodleMood8.png", "MoodleHappy.png", false, "Mental › Mood"], ["Scared", "MoodleMood2.png", "MoodleTrauma.png", false, "Mental › Trauma"], ["Traumatized", "MoodleMood3.png", "MoodleTrauma.png", false, "Mental › Trauma"], ["Shell shocked", "MoodleMood4.png", "MoodleTrauma.png", false, "Mental › Trauma"], ["Hollow", "MoodleMood1.png", "MoodleHollow.png", false, "Mental › Hollow"], ["Drowsy", "MoodleMood1.png", "MoodleTired.png", false, "Energy"], ["Tired", "MoodleMood2.png", "MoodleTired.png", false, "Energy"], ["Very tired", "MoodleMood3.png", "MoodleTired.png", false, "Energy"], ["Half-asleep", "MoodleMood4.png", "MoodleTired.png", true, "Energy"], ["Sleeping", "MoodleMood5.png", "MoodleAsleep.png", false, "Energy"], ["Bad sleep", "MoodleMood1.png", "MoodleBadsleep.png", false, "Energy"], ["Energized", "MoodleMood6.png", "MoodleEnergized.png", false, "Energy"], ["Stimulated", "MoodleMood7.png", "MoodleStimulants.png", false, "Energy"], ["Slightly exerted", "MoodleMood1.png", "MoodleExertion.png", false, "Exertion"], ["Exerted", "MoodleMood2.png", "MoodleExertion.png", false, "Exertion"], ["Highly exerted", "MoodleMood3.png", "MoodleExertion.png", false, "Exertion"], ["Totally exhausted", "MoodleMood4.png", "MoodleExertion.png", true, "Exertion"], ["Peckish", "MoodleMood1.png", "MoodleHunger.png", false, "Nutrition › Hunger"], ["Hungry", "MoodleMood2.png", "MoodleHunger.png", false, "Nutrition › Hunger"], ["Very hungry", "MoodleMood3.png", "MoodleHunger.png", false, "Nutrition › Hunger"], ["Starving", "MoodleMood4.png", "MoodleHunger.png", false, "Nutrition › Hunger"], ["Satiated", "MoodleMood5.png", "MoodleHunger.png", false, "Nutrition › Hunger"], ["Full", "MoodleMood6.png", "MoodleHunger.png", false, "Nutrition › Hunger"], ["Thirsty", "MoodleMood1.png", "MoodleThirst.png", false, "Nutrition › Thirst"], ["Dehydrated", "MoodleMood2.png", "MoodleThirst.png", false, "Nutrition › Thirst"], ["Parched", "MoodleMood3.png", "MoodleThirst.png", false, "Nutrition › Thirst"], ["Desiccated", "MoodleMood4.png", "MoodleThirst.png", false, "Nutrition › Thirst"], ["Slaked", "MoodleMood1.png", "MoodleOverhydrated.png", false, "Nutrition › Thirst"], ["Overhydrated", "MoodleMood2.png", "MoodleOverhydrated.png", false, "Nutrition › Thirst"], ["Water-intoxicated", "MoodleMood4.png", "MoodleOverhydrated.png", true, "Nutrition › Thirst"], ["Queasy", "MoodleMood1.png", "MoodleSick.png", false, "Nutrition › Sickness"], ["Nauseous", "MoodleMood2.png", "MoodleSick.png", false, "Nutrition › Sickness"], ["Sick", "MoodleMood3.png", "MoodleSick.png", false, "Nutrition › Sickness"], ["Grossly sick", "MoodleMood4.png", "MoodleSick.png", false, "Nutrition › Sickness"], ["Underweight", "MoodleMood1.png", "MoodleUnderweight.png", false, "Nutrition › Body mass"], ["Skinny", "MoodleMood2.png", "MoodleUnderweight.png", false, "Nutrition › Body mass"], ["Malnourished", "MoodleMood3.png", "MoodleUnderweight.png", false, "Nutrition › Body mass"], ["Emaciated", "MoodleMood4.png", "MoodleUnderweight.png", false, "Nutrition › Body mass"], ["Chubby", "MoodleMood1.png", "MoodleOverweight.png", false, "Nutrition › Body mass"], ["Overweight", "MoodleMood2.png", "MoodleOverweight.png", false, "Nutrition › Body mass"], ["Fat", "MoodleMood3.png", "MoodleOverweight.png", false, "Nutrition › Body mass"], ["Obese", "MoodleMood4.png", "MoodleOverweight.png", false, "Nutrition › Body mass"], ["Chilly", "MoodleMood1.png", "MoodleCold.png", false, "Temperature"], ["Cold", "MoodleMood2.png", "MoodleCold.png", false, "Temperature"], ["Hypothermia", "MoodleMood3.png", "MoodleCold.png", false, "Temperature"], ["Freezing to death", "MoodleMood4.png", "MoodleCold.png", true, "Temperature"], ["Warm", "MoodleMood1.png", "MoodleHot.png", false, "Temperature"], ["Hot", "MoodleMood2.png", "MoodleHot.png", false, "Temperature"], ["Hyperthermia", "MoodleMood3.png", "MoodleHot.png", false, "Temperature"], ["Heatstroke", "MoodleMood4.png", "MoodleHot.png", true, "Temperature"], ["Heavy load", "MoodleMood1.png", "MoodleEncumbered.png", false, "Encumbrance"], ["Encumbered", "MoodleMood2.png", "MoodleEncumbered.png", false, "Encumbrance"], ["Very encumbered", "MoodleMood3.png", "MoodleEncumbered.png", false, "Encumbrance"], ["Hampered", "MoodleMood4.png", "MoodleEncumbered.png", true, "Encumbrance"], ["Damp", "MoodleMood1.png", "MoodleWet.png", false, "Hygiene"], ["Wet", "MoodleMood2.png", "MoodleWet.png", false, "Hygiene"], ["Soaked", "MoodleMood3.png", "MoodleWet.png", false, "Hygiene"], ["Water-logged", "MoodleMood4.png", "MoodleWet.png", false, "Hygiene"], ["Dirty", "MoodleMood1.png", "MoodleDirty.png", false, "Hygiene"], ["Very dirty", "MoodleMood2.png", "MoodleDirty.png", false, "Hygiene"], ["Adrenaline", "MoodleMood1.png", "MoodleFightorflight.png", false, "Heart"], ["Arrhythmia", "MoodleMood2.png", "MoodleArrythmia.png", false, "Heart"], ["Ventricular tachycardia", "MoodleMood3.png", "MoodleArrythmia.png", true, "Heart"], ["Ventricular fibrillation", "MoodleMood4.png", "MoodleArrythmia.png", true, "Heart"], ["Cardiac arrest", "MoodleMood4.png", "MoodleCardiacarrest.png", true, "Heart"], ["Bradycardia", "MoodleMood1.png", "MoodleBradycardia.png", false, "Heart"], ["Tachycardia", "MoodleMood1.png", "MoodleTachycardia.png", false, "Heart"], ["Palpitations", "MoodleMood4.png", "MoodlePalpitations.png", false, "Heart"], ["Minor bleeding", "MoodleMood1.png", "MoodleSmallbleeding.png", false, "Blood › Bleeding"], ["Bleeding", "MoodleMood2.png", "MoodleBleeding.png", false, "Blood › Bleeding"], ["Heavy bleeding", "MoodleMood3.png", "MoodleHeavybleeding.png", true, "Blood › Bleeding"], ["Catastrophic bleeding", "MoodleMood4.png", "MoodleMaxbleeding.png", true, "Blood › Bleeding"], ["Internal bleeding", "MoodleMood1.png", "MoodleInternalBleed.png", false, "Blood › Bleeding"], ["Mild hypotension", "MoodleMood1.png", "MoodleHypotension.png", false, "Blood › Blood pressure"], ["Hypotension", "MoodleMood2.png", "MoodleHypotension.png", false, "Blood › Blood pressure"], ["Severe hypotension", "MoodleMood3.png", "MoodleHypotension.png", false, "Blood › Blood pressure"], ["Circulatory collapse", "MoodleMood4.png", "MoodleHypotension.png", true, "Blood › Blood pressure"], ["Mild hypertension", "MoodleMood1.png", "MoodleHypertension.png", false, "Blood › Blood pressure"], ["Hypertension", "MoodleMood2.png", "MoodleHypertension.png", false, "Blood › Blood pressure"], ["Severe hypertension", "MoodleMood3.png", "MoodleHypertension.png", false, "Blood › Blood pressure"], ["Hypertensive crisis", "MoodleMood4.png", "MoodleHypertension.png", true, "Blood › Blood pressure"], ["Confused", "MoodleMood1.png", "MoodleConfused.png", false, "Consciousness"], ["Very confused", "MoodleMood2.png", "MoodleConfused.png", false, "Consciousness"], ["Fainting", "MoodleMood3.png", "MoodleConfused.png", false, "Consciousness"], ["Incapacitated", "MoodleMood4.png", "MoodleConfused.png", false, "Consciousness"], ["Unconscious", "MoodleMood4.png", "MoodleUnconscious.png", false, "Consciousness"], ["Concussed", "MoodleMood4.png", "MoodleConcussion.png", true, "Consciousness"], ["Mild hypoxemia", "MoodleMood1.png", "MoodleOxygen.png", false, "Oxygen"], ["Hypoxemia", "MoodleMood2.png", "MoodleOxygen.png", false, "Oxygen"], ["Severe hypoxemia", "MoodleMood3.png", "MoodleOxygen.png", false, "Oxygen"], ["Critical hypoxemia", "MoodleMood4.png", "MoodleOxygen.png", false, "Oxygen"], ["Drug overdose", "MoodleMood4.png", "MoodleDrugoverdose.png", true, "Drugs"], ["Opiated", "MoodleMood1.png", "MoodleOverdose.png", false, "Drugs › Opioid"], ["Drugged", "MoodleMood2.png", "MoodleOverdose.png", false, "Drugs › Opioid"], ["Highly drugged", "MoodleMood3.png", "MoodleOverdose.png", false, "Drugs › Opioid"], ["Opioid overdose", "MoodleMood4.png", "MoodleOverdose.png", true, "Drugs › Opioid"], ["Opioid craving", "MoodleMood1.png", "MoodleWithdrawal.png", false, "Drugs › Opioid"], ["Withdrawal", "MoodleMood2.png", "MoodleWithdrawal.png", false, "Drugs › Opioid"], ["Severe withdrawal", "MoodleMood3.png", "MoodleWithdrawal.png", false, "Drugs › Opioid"], ["Dying of withdrawal", "MoodleMood4.png", "MoodleWithdrawal.png", true, "Drugs › Opioid"], ["Uncomfortable", "MoodleMood1.png", "MoodleIrradiated.png", false, "Radiation"], ["Radiation sickness", "MoodleMood2.png", "MoodleIrradiated.png", false, "Radiation"], ["Severe radiation sickness", "MoodleMood3.png", "MoodleIrradiated.png", true, "Radiation"], ["Chernobyl wannabe", "MoodleMood4.png", "MoodleIrradiated.png", true, "Radiation"], ["High pressure", "MoodleMood1.png", "MoodleBarotrauma.png", false, "Pressure"], ["Very high pressure", "MoodleMood2.png", "MoodleBarotrauma.png", false, "Pressure"], ["Barotrauma", "MoodleMood3.png", "MoodleBarotrauma.png", true, "Pressure"], ["Critical barotrauma", "MoodleMood4.png", "MoodleBarotrauma.png", true, "Pressure"], ["Discomfort", "MoodleMood1.png", "MoodlePain.png", false, "Injuries › Pain"], ["Pain", "MoodleMood2.png", "MoodlePain.png", false, "Injuries › Pain"], ["Severe pain", "MoodleMood3.png", "MoodlePain.png", false, "Injuries › Pain"], ["Agony", "MoodleMood4.png", "MoodlePain.png", true, "Injuries › Pain"], ["Shock", "MoodleMood4.png", "MoodleShock.png", false, "Injuries › Pain"], ["Mild hypoventilation", "MoodleMood1.png", "MoodleHypoventilation.png", false, "Injuries › Lungs"], ["Hypoventilation", "MoodleMood2.png", "MoodleHypoventilation.png", false, "Injuries › Lungs"], ["Hemothorax", "MoodleMood2.png", "MoodleHemothorax.png", false, "Injuries › Lungs"], ["Pulmonary embolism", "MoodleMood4.png", "MoodlePulmonaryembolism.png", true, "Injuries › Lungs"], ["Respiratory arrest", "MoodleMood4.png", "MoodleCantbreathe.png", true, "Injuries › Lungs"], ["Lung failure", "MoodleMood4.png", "MoodleThoraxdestroyed.png", true, "Injuries › Lungs"], ["Fractured bone", "MoodleMood1.png", "MoodleBrokenbone.png", false, "Injuries › Physical injuries"], ["Fractured neck", "MoodleMood1.png", "MoodleBrokenneck.png", false, "Injuries › Physical injuries"], ["Fractured ribs", "MoodleMood1.png", "MoodleBrokenribs.png", false, "Injuries › Physical injuries"], ["Dislocated joint", "MoodleMood1.png", "MoodleDislocation.png", false, "Injuries › Physical injuries"], ["Dislocated jaw", "MoodleMood1.png", "MoodleDislocatedjaw.png", false, "Injuries › Physical injuries"], ["Dislocated spine", "MoodleMood1.png", "MoodleDislocatedspine.png", false, "Injuries › Physical injuries"], ["Disfigured", "MoodleMood4.png", "MoodleRippedjaw.png", false, "Injuries › Physical injuries"], ["Half-blind", "MoodleMood3.png", "MoodleRippedeye.png", false, "Injuries › Physical injuries"], ["Blind", "MoodleMood4.png", "MoodleRippedeye.png", false, "Injuries › Physical injuries"], ["Amputated", "MoodleMood4.png", "MoodleAmputation.png", false, "Injuries › Physical injuries"], ["Dulled claws", "MoodleMood1.png", "MoodleClawdamage.png", false, "Injuries › Claws"], ["Broken claws", "MoodleMood2.png", "MoodleClawdamage.png", false, "Injuries › Claws"], ["Boosted regrowth", "MoodleMood6.png", "MoodleKeratinbooster.png", false, "Injuries › Claws"], ["Prosthetic limb", "MoodleMoodProsthetic.png", "MoodleProsthetic.png", false, "Injuries › Prosthetics"], ["Loose screws", "MoodleMoodProsthetic.png", "MoodleLoosescrews.png", false, "Injuries › Prosthetics"], ["Bent prosthesis", "MoodleMoodProsthetic.png", "MoodleBentprosthesis.png", false, "Injuries › Prosthetics"], ["Critical material loss", "MoodleMoodProsthetic.png", "MoodleSeverematerialloss.png", false, "Injuries › Prosthetics"], ["Rapid neuron regeneration sickness", "MoodleMood1.png", "MoodleRnrs.png", false, "Injuries › Brain"], ["Cognitive impairment", "MoodleMood1.png", "MoodleBraindamage.png", false, "Injuries › Brain"], ["Neurological damage", "MoodleMood2.png", "MoodleBraindamage.png", false, "Injuries › Brain"], ["Severe neurophysiological deterioration", "MoodleMood3.png", "MoodleBraindamage.png", false, "Injuries › Brain"], ["Comatose", "MoodleMood4.png", "MoodleBraindamage.png", true, "Injuries › Brain"], ["Stroke", "MoodleMood4.png", "MoodleStroke.png", true, "Injuries › Brain"], ["Impaired hearing", "MoodleMood1.png", "MoodleHearingloss.png", false, "Injuries › Hearing loss"], ["Hearing loss", "MoodleMood2.png", "MoodleHearingloss.png", false, "Injuries › Hearing loss"], ["Severe hearing loss", "MoodleMood3.png", "MoodleHearingloss.png", false, "Injuries › Hearing loss"], ["Immunocompetent", "MoodleMood6.png", "MoodleHighimmunity.png", false, "Infections"], ["Immunocompromised", "MoodleMood2.png", "MoodleLowimmunity.png", false, "Infections"], ["Infection", "MoodleMood1.png", "MoodleInfected.png", false, "Infections"], ["Painful infection", "MoodleMood2.png", "MoodleInfected.png", false, "Infections"], ["Severe infection", "MoodleMood3.png", "MoodleInfected.png", false, "Infections"], ["Life-threatening infection", "MoodleMood4.png", "MoodleInfected.png", false, "Infections"], ["Sepsis", "MoodleMood2.png", "MoodleSepsis.png", false, "Infections"], ["Severe sepsis", "MoodleMood3.png", "MoodleSepsis.png", false, "Infections"], ["Septic shock", "MoodleMood4.png", "MoodleSepsis.png", true, "Infections"], ["Mild toxicosis", "MoodleMood1.png", "MoodleVenom.png", false, "Infections › Toxicosis"], ["Toxicosis", "MoodleMood2.png", "MoodleVenom.png", false, "Infections › Toxicosis"], ["Severe toxicosis", "MoodleMood3.png", "MoodleVenom.png", false, "Infections › Toxicosis"], ["Toxic crisis", "MoodleMood4.png", "MoodleVenom.png", true, "Infections › Toxicosis"], ["Impaired speech", "MoodleMood1.png", "MoodleImpairedspeech.png", false, "Impaired speech"], ["Last stand", "MoodleMoodLast.png", "MoodleLastleg.png", false, "Last stand"], ["Sense of impending doom", "MoodleMood2.png", "MoodleImpendingdoom.png", false, "Impending doom"], ["HORRIFIED", "MoodleMood4.png", "MoodleHorrified.png", true, "Impending doom"], ["FOCUSED", "MoodleMoodLast.png", "MoodleFocused.png", true, "Impending doom"], ["Cargo embedded", "MoodleMood5.png", "MoodleCargo.png", false, "Late game"]];
+    const BASE = 'https://static.wikitide.net/casualtiesunknownwiki/';
+    const BOUNCE_T = Math.PI / 3;          // 1.0472s (2π/6)
+    const LOOP = BOUNCE_T;                 // one keyframe cycle
+    const $ = id => document.getElementById(id);
+
+    /* ---------- assets ---------- */
+    const A = {bg: new Map(), fg: new Map()};
+    const loadImg = url => new Promise(res => {
+      const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => res(im); im.onerror = () => res(null); im.src = url;
+    });
+    for (const [file, path, label, cat] of BGS) A.bg.set(file, {file, label, cat, url: BASE + path + '/' + file, img: null, orig: null});
+    for (const [file, path, cat] of FGS) A.fg.set(file, {file, label: file.replace(/^Moodle/, '').replace(/\.png$/, ''), cat, url: BASE + path + '/' + file, img: null, orig: null});
+    const origAssets = {bg: new Set(A.bg.keys()), fg: new Set(A.fg.keys())};
+
+    const st = {bg: 'MoodleMood1.png', fg: 'MoodleSad.png', crit: false, bounce: false};
+    const animated = () => st.crit || st.bounce;
+
+    /* ---------- rendering ---------- */
+    function fgSize(img) {const n = img ? img.width : 20; return n <= 20 ? n * 2.4 : n * 64 / 30;}
+
+    // Phase of the wiki keyframes: q = -1 at the top of the bounce (strongest glow), +1 at the bottom (weakest).
+    function phase(t) {return Math.sin(2 * Math.PI * t / BOUNCE_T - 0.307);}
+
+    function render(cv, t, o) {
+      const k = o.scale, bg = A.bg.get(st.bg), fg = A.fg.get(st.fg);
+      const fw = fgSize(fg && fg.img), S = Math.max(48, Math.round(fw));
+      const pad = o.pad;
+      cv.width = Math.max(1, Math.ceil((S + 2 * pad) * k));
+      cv.height = Math.max(1, Math.ceil((S + 2 * pad) * k));
+      const ctx = cv.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      if (o.matte) {ctx.fillStyle = o.matte; ctx.fillRect(0, 0, cv.width, cv.height);}
+
+      // icon stack: background then foreground icon
+      const wl = document.createElement('canvas');
+      wl.width = wl.height = Math.ceil(S * k);
+      const w = wl.getContext('2d'); w.imageSmoothingEnabled = false;
+      if (bg && bg.img) w.drawImage(bg.img, (S - 48) / 2 * k, (S - 48) / 2 * k, 48 * k, 48 * k);
+      if (fg && fg.img) w.drawImage(fg.img, (S - fw) / 2 * k, (S - fw) / 2 * k, fw * k, fw * k);
+
+      const q = -phase(t);
+      const y = st.bounce ? 3.64 * q : 0;
+      ctx.save();
+      if (st.crit) { // centered red drop-shadow pulsing with the keyframes
+        ctx.shadowColor = `rgba(${Math.round(150 - 50 * q)},${Math.round(32 - 22 * q)},${Math.round(32 - 22 * q)},${0.33 - 0.26 * q})`;
+        ctx.shadowBlur = (16 - 4 * q) * k;
+      }
+      ctx.drawImage(wl, Math.round(pad * k), Math.round(pad * k + y * k));
+      ctx.restore();
+    }
+
+    /* ---------- dropdown ---------- */
+    function makeDropdown(root, {groups, current, pick, thumb}) {
+      root.innerHTML = '<button type="button"><canvas class="thumb" width="40" height="40"></canvas><span class="nm"></span><span class="caret">▾</span></button><div class="dd-panel"></div>';
+      const btn = root.firstChild, panel = root.lastChild;
+      function drawThumb(cv, item) {const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, 40, 40); thumb(c, item);}
+      function renderButton() {
+        const cur = current();
+        root.querySelector('.nm').textContent = cur ? cur.label : '—';
+        if (cur) drawThumb(btn.querySelector('canvas'), cur);
+      }
+      function renderPanel() {
+        panel.innerHTML = '';
+        const sel = current();
+        for (const g of groups()) {
+          const h = document.createElement('h4'); h.textContent = g.name; panel.appendChild(h);
+          for (const it of g.items) {
+            const d = document.createElement('div'); d.className = 'dd-item' + (sel && sel.id === it.id ? ' sel' : '');
+            const cv = document.createElement('canvas'); cv.className = 'thumb'; cv.width = cv.height = 40;
+            drawThumb(cv, it);
+            const sp = document.createElement('span'); sp.textContent = it.label;
+            d.append(cv, sp);
+            d.onclick = () => {root.classList.remove('open'); pick(it);};
+            panel.appendChild(d);
+          }
+        }
+      }
+      btn.onclick = e => {
+        e.stopPropagation();
+        const was = root.classList.contains('open');
+        document.querySelectorAll('.dd.open').forEach(x => x.classList.remove('open'));
+        if (!was) {renderPanel(); root.classList.add('open'); const s = panel.querySelector('.sel'); if (s) s.scrollIntoView({block: 'nearest'});}
+      };
+      root.refresh = () => {renderButton(); if (root.classList.contains('open')) renderPanel();};
+      root.refresh();
+      return root;
+    }
+    document.addEventListener('click', e => {if (!e.target.closest('.dd')) document.querySelectorAll('.dd.open').forEach(x => x.classList.remove('open'));});
+
+    function groupBy(items) {
+      const m = new Map();
+      for (const it of items) {if (!m.has(it.cat)) m.set(it.cat, []); m.get(it.cat).push(it);}
+      return [...m].map(([name, items]) => ({name, items}));
+    }
+    function drawAsset(c, a) {
+      c.fillStyle = '#1b1b1b'; c.fillRect(0, 0, 40, 40);
+      if (!a || !a.img) {c.fillStyle = '#c33'; c.fillText('?', 18, 24); return;}
+      const s = Math.min(40 / a.img.width, 40 / a.img.height);
+      const w = a.img.width * s, h = a.img.height * s;
+      c.drawImage(a.img, (40 - w) / 2, (40 - h) / 2, w, h);
+    }
+    function drawCombo(c, bgF, fgF) {
+      const bg = A.bg.get(bgF), fg = A.fg.get(fgF);
+      c.fillStyle = '#1b1b1b'; c.fillRect(0, 0, 40, 40);
+      if (bg && bg.img) c.drawImage(bg.img, 4, 4, 32, 32);
+      if (fg && fg.img) {const s = fgSize(fg.img) / 48 * 32; c.drawImage(fg.img, (40 - s) / 2, (40 - s) / 2, s, s);}
+    }
+
+    const bgItems = () => [...A.bg.values()].map(a => ({...a, id: a.file}));
+    const fgItems = () => [...A.fg.values()].map(a => ({...a, id: a.file}));
+    const presetItems = () => PRESETS.map((p, i) => ({id: i, label: p[0], bg: p[1], fg: p[2], red: p[3], cat: p[4]}));
+
+    const ddBg = makeDropdown($('ddBg'), {
+      groups: () => groupBy(bgItems()), current: () => ({...A.bg.get(st.bg), id: st.bg}),
+      pick: it => {st.bg = it.id; refresh();}, thumb: (c, it) => drawAsset(c, it)
+    });
+    const ddFg = makeDropdown($('ddFg'), {
+      groups: () => groupBy(fgItems()), current: () => ({...A.fg.get(st.fg), id: st.fg}),
+      pick: it => {st.fg = it.id; refresh();}, thumb: (c, it) => drawAsset(c, it)
+    });
+    let curPreset = null;
+    const ddPreset = makeDropdown($('ddPreset'), {
+      groups: () => groupBy(presetItems()), current: () => curPreset || {id: -1, label: 'Choose a preset…', bg: st.bg, fg: st.fg},
+      pick: it => {
+        curPreset = it; st.bg = it.bg; st.fg = it.fg; st.crit = st.bounce = it.red;
+        $('crit').checked = $('bounce').checked = it.red; refresh();
+      },
+      thumb: (c, it) => drawCombo(c, it.bg, it.fg)
+    });
+    function refreshAllDropdowns() {ddBg.refresh(); ddFg.refresh(); ddPreset.refresh();}
+
+    /* ---------- UI state ---------- */
+    const pv = $('preview');
+    let playing = true, frameIdx = 0;
+    const nFrames = () => Math.round(LOOP * 100 / +$('delay').value);
+    function exportOpts() {
+      const pad = Math.max(0, +$('pad').value || 0);
+      return {scale: +$('scale').value, pad, matte: $('transp').checked ? null : $('bgColor').value};
+    }
+    function previewOpts() {
+      const o = exportOpts(); o.scale = 4; o.matte = null; return o;
+    }
+    function frameTime(i) {return i * LOOP / nFrames();}
+    function draw(t) {
+      render(pv, t, previewOpts());
+      $('stage').classList.toggle('solid', !$('transp').checked);
+      $('stage').style.setProperty('--bg', $('bgColor').value);
+    }
+    function refresh() {
+      $('scrub').hidden = !animated();
+      $('dlGif').disabled = !animated();
+      const n = nFrames(); $('frame').max = n - 1;
+      if (frameIdx >= n) frameIdx = n - 1;
+      $('frame').value = frameIdx;
+      $('frameLbl').textContent = `frame ${frameIdx + 1} / ${n}`;
+      $('play').textContent = playing ? 'Pause' : 'Play';
+      $('dlPng').textContent = animated() ? `Download PNG (frame ${frameIdx + 1})` : 'Download PNG';
+      refreshAllDropdowns();
+      draw(animated() ? frameTime(frameIdx) : 0);
+    }
+    function loop(ms) {
+      if (animated() && playing) {
+        const t = (ms / 1000) % LOOP, n = nFrames();
+        frameIdx = Math.min(n - 1, Math.floor(t / LOOP * n));
+        $('frame').value = frameIdx;
+        $('frameLbl').textContent = `frame ${frameIdx + 1} / ${n}`;
+        $('dlPng').textContent = `Download PNG (frame ${frameIdx + 1})`;
+        draw(t);
+      }
+      requestAnimationFrame(loop);
+    }
+    $('crit').onchange = e => {st.crit = e.target.checked; refresh();};
+    $('bounce').onchange = e => {st.bounce = e.target.checked; refresh();};
+    $('play').onclick = () => {playing = !playing; refresh();};
+    $('frame').oninput = e => {frameIdx = +e.target.value; playing = false; refresh();};
+    for (const id of ['scale', 'pad', 'delay', 'transp', 'bgColor']) $(id).oninput = $(id).onchange = refresh;
+
+    /* ---------- downloads ---------- */
+    function download(blob, name) {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+    const slug = () => ((curPreset && curPreset.bg === st.bg && curPreset.fg === st.fg) ? curPreset.label : A.fg.get(st.fg)?.label || 'moodle').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'moodle';
+    const status = s => {$('status').textContent = s;};
+    const tick = () => new Promise(r => setTimeout(r));
+
+    $('dlPng').onclick = () => {
+      const cv = document.createElement('canvas');
+      render(cv, animated() ? frameTime(frameIdx) : 0, exportOpts());
+      cv.toBlob(b => download(b, slug() + (animated() ? `-frame${frameIdx + 1}` : '') + '.png'), 'image/png');
+    };
+
+    $('dlGif').onclick = async () => {
+      const btn = $('dlGif'); btn.disabled = true;
+      try {
+        const o = exportOpts(), n = nFrames(), delay = +$('delay').value;
+        const matte = o.matte || $('bgColor').value, transparent = !o.matte;
+        const frames = [], cv = document.createElement('canvas');
+        let W = 0, H = 0;
+        for (let i = 0; i < n; i++) {
+          render(cv, frameTime(i), {...o, matte: o.matte});
+          W = cv.width; H = cv.height;
+          frames.push(cv.getContext('2d').getImageData(0, 0, W, H).data);
+          if (i % 4 === 0) {status(`Rendering frames ${i + 1}/${n}…`); await tick();}
+        }
+        status('Building palette…'); await tick();
+        const m = parseInt(matte.slice(1), 16), mat = [m >> 16 & 255, m >> 8 & 255, m & 255];
+        const gif = await encodeGIF(frames, W, H, delay, mat, transparent, (i) => {status(`Encoding frame ${i + 1}/${n}…`); return tick();});
+        download(new Blob([gif], {type: 'image/gif'}), slug() + '.gif');
+        status(`GIF saved (${(gif.length / 1024).toFixed(0)} KB, ${W}×${H}, ${n} frames).`);
+      } catch (e) {console.error(e); status('GIF export failed: ' + e.message);}
+      btn.disabled = !animated();
+    };
+
+    /* ---------- GIF encoder ---------- */
+    function pixelRGB(d, i, mat, transparent) {
+      const a = d[i + 3];
+      if (transparent && a < 128) return -1;
+      if (a === 255) return d[i] << 16 | d[i + 1] << 8 | d[i + 2];
+      const f = a / 255;
+      return Math.round(d[i] * f + mat[0] * (1 - f)) << 16 | Math.round(d[i + 1] * f + mat[1] * (1 - f)) << 8 | Math.round(d[i + 2] * f + mat[2] * (1 - f));
+    }
+    function medianCut(counts, n) {
+      let boxes = [[...counts].map(([k, c]) => ({r: k >> 16, g: k >> 8 & 255, b: k & 255, c}))];
+      while (boxes.length < n) {
+        let bi = -1, best = 0, ch = 'r';
+        boxes.forEach((bx, i) => {
+          if (bx.length < 2) return;
+          for (const c of ['r', 'g', 'b']) {
+            let lo = 255, hi = 0; for (const e of bx) {if (e[c] < lo) lo = e[c]; if (e[c] > hi) hi = e[c];}
+            if (hi - lo > best) {best = hi - lo; bi = i; ch = c;}
+          }
+        });
+        if (bi < 0) break;
+        const bx = boxes[bi].sort((a, b) => a[ch] - b[ch]);
+        const tot = bx.reduce((s, e) => s + e.c, 0); let acc = 0, cut = 1;
+        for (let i = 0; i < bx.length - 1; i++) {acc += bx[i].c; cut = i + 1; if (acc >= tot / 2) break;}
+        boxes.splice(bi, 1, bx.slice(0, cut), bx.slice(cut));
+      }
+      return boxes.map(bx => {
+        const t = bx.reduce((s, e) => s + e.c, 0);
+        const r = Math.round(bx.reduce((s, e) => s + e.r * e.c, 0) / t), g = Math.round(bx.reduce((s, e) => s + e.g * e.c, 0) / t), b = Math.round(bx.reduce((s, e) => s + e.b * e.c, 0) / t);
+        return r << 16 | g << 8 | b;
+      });
+    }
+    function lzw(idx, minCode) {
+      const clear = 1 << minCode, eoi = clear + 1, out = [];
+      let size = minCode + 1, next = eoi + 1, cur = 0, bits = 0, dict = new Map();
+      const emit = c => {cur |= c << bits; bits += size; while (bits >= 8) {out.push(cur & 255); cur >>>= 8; bits -= 8;} };
+      emit(clear);
+      let prefix = idx[0];
+      for (let i = 1; i < idx.length; i++) {
+        const k = idx[i], key = prefix << 8 | k, c = dict.get(key);
+        if (c !== undefined) {prefix = c; continue;}
+        emit(prefix);
+        if (next === 4096) {emit(clear); next = eoi + 1; size = minCode + 1; dict = new Map();}
+        else {if (next >= (1 << size)) size++; dict.set(key, next++);}
+        prefix = k;
+      }
+      emit(prefix); emit(eoi);
+      if (bits > 0) out.push(cur & 255);
+      return out;
+    }
+    async function encodeGIF(frames, W, H, delayCs, mat, transparent, progress) {
+      const maxC = transparent ? 255 : 256, counts = new Map();
+      for (const d of frames) for (let i = 0; i < d.length; i += 4) {
+        const k = pixelRGB(d, i, mat, transparent); if (k >= 0) counts.set(k, (counts.get(k) || 0) + 1);
+      }
+      const pal = counts.size <= maxC ? [...counts.keys()] : medianCut(counts, maxC);
+      const tIdx = transparent ? 255 : -1;
+      while (pal.length < 256) pal.push(0);
+      const map = new Map(); pal.slice(0, maxC).forEach((c, i) => {if (!map.has(c)) map.set(c, i);});
+      const nearest = k => {
+        let r = k >> 16, g = k >> 8 & 255, b = k & 255, best = 0, bd = 1e9;
+        for (let i = 0; i < maxC; i++) {const p = pal[i], dr = r - (p >> 16), dg = g - (p >> 8 & 255), db = b - (p & 255), dd = dr * dr + dg * dg + db * db; if (dd < bd) {bd = dd; best = i;} }
+        map.set(k, best); return best;
+      };
+      const o = [];
+      const u16 = v => o.push(v & 255, v >> 8 & 255);
+      o.push(...[...'GIF89a'].map(c => c.charCodeAt(0))); u16(W); u16(H); o.push(0xF7, 0, 0);
+      for (const c of pal) o.push(c >> 16 & 255, c >> 8 & 255, c & 255);
+      o.push(0x21, 0xFF, 0x0B, ...[...'NETSCAPE2.0'].map(c => c.charCodeAt(0)), 3, 1, 0, 0, 0);
+      for (let f = 0; f < frames.length; f++) {
+        const d = frames[f], idx = new Uint8Array(W * H);
+        for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+          const k = pixelRGB(d, i, mat, transparent);
+          idx[p] = k < 0 ? tIdx : (map.get(k) ?? nearest(k));
+        }
+        o.push(0x21, 0xF9, 4, (transparent ? 2 : 1) << 2 | (transparent ? 1 : 0)); u16(delayCs); o.push(tIdx < 0 ? 0 : tIdx, 0);
+        o.push(0x2C); u16(0); u16(0); u16(W); u16(H); o.push(0, 8);
+        const data = lzw(idx, 8);
+        for (let i = 0; i < data.length; i += 255) {const ch = data.slice(i, i + 255); o.push(ch.length, ...ch);}
+        o.push(0);
+        await progress(f);
+      }
+      o.push(0x3B);
+      return Uint8Array.from(o);
+    }
+
+    /* ---------- ZIP (store) ---------- */
+    const crcT = (() => {const t = new Uint32Array(256); for (let n = 0; n < 256; n++) {let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1; t[n] = c >>> 0;} return t;})();
+    const crc32 = b => {let c = ~0; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ c >>> 8; return ~c >>> 0;};
+    function makeZip(files) { // [{name, data:Uint8Array}]
+      const enc = new TextEncoder(), parts = [], cen = [];
+      let off = 0;
+      const hdr = (n) => new DataView(new ArrayBuffer(n));
+      for (const f of files) {
+        const nm = enc.encode(f.name), crc = crc32(f.data), h = hdr(30);
+        h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+        h.setUint32(14, crc, true); h.setUint32(18, f.data.length, true); h.setUint32(22, f.data.length, true); h.setUint16(26, nm.length, true);
+        parts.push(new Uint8Array(h.buffer), nm, f.data);
+        const c = hdr(46);
+        c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+        c.setUint32(16, crc, true); c.setUint32(20, f.data.length, true); c.setUint32(24, f.data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+        cen.push(new Uint8Array(c.buffer), nm);
+        off += 30 + nm.length + f.data.length;
+      }
+      const csize = cen.reduce((s, p) => s + p.length, 0), e = hdr(22);
+      e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+      return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], {type: 'application/zip'});
+    }
+
+    /* ---------- custom assets ---------- */
+    async function assetBytes(a) {
+      if (a.blob) return new Uint8Array(await a.blob.arrayBuffer());
+      try {const r = await fetch(a.url); if (r.ok) return new Uint8Array(await r.arrayBuffer());} catch (e) { }
+      const cv = document.createElement('canvas'); cv.width = a.img.width; cv.height = a.img.height; cv.getContext('2d').drawImage(a.img, 0, 0);
+      return new Uint8Array(await (await new Promise(r => cv.toBlob(r))).arrayBuffer());
+    }
+    $('dlAssets').onclick = async () => {
+      status('Collecting assets…');
+      try {
+        const files = [], enc = new TextEncoder();
+        for (const [dir, map] of [['backgrounds', A.bg], ['icons', A.fg]])
+          for (const a of map.values()) if (a.img) files.push({name: `${dir}/${a.file}`, data: await assetBytes(a)});
+        files.push({
+          name: 'README.txt', data: enc.encode(
+            `Moodle assets from the Casualties: Unknown Wiki
+https://casualtiesunknown.miraheze.org/wiki/Moodles
+Licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/) unless otherwise noted on the wiki's file pages.
+Authors: see the page history at https://casualtiesunknown.miraheze.org/w/index.php?title=Moodles&action=history
+
+Edit these PNGs and upload them back in the thingy you got this zip bomb from ("Upload backgrounds" / "Upload icons").
+A file with the same name replaces that asset; a new name is added under "Custom".
+Backgrounds are 20x20 px. Icons are 20x20 px (or 28-30 px for large moodles).
+`)
+        });
+        download(makeZip(files), 'moodle-assets.zip'); status(`Saved ${files.length - 1} assets.`);
+      } catch (e) {status('Download failed: ' + e.message);}
+    };
+    async function addFiles(kind, list) {
+      const map = A[kind]; let replaced = 0, added = 0;
+      for (const f of list) {
+        const img = await createImageBitmap(f).catch(() => null); if (!img) continue;
+        const ex = map.get(f.name);
+        if (ex) {ex.img = img; ex.blob = f; replaced++;}
+        else {map.set(f.name, {file: f.name, label: f.name.replace(/\.[^.]+$/, ''), cat: 'Custom', url: '', img, blob: f, custom: true}); added++;}
+        if (!ex && kind === 'bg') st.bg = f.name;
+        if (!ex && kind === 'fg') st.fg = f.name;
+      }
+      status(`${replaced} replaced, ${added} added to “Custom”.`); refresh();
+    }
+    $('upBg').onclick = () => $('fileBg').click();
+    $('upFg').onclick = () => $('fileFg').click();
+    $('fileBg').onchange = async e => {await addFiles('bg', e.target.files); e.target.value = '';};
+    $('fileFg').onchange = async e => {await addFiles('fg', e.target.files); e.target.value = '';};
+    $('resetAssets').onclick = async () => {
+      for (const kind of ['bg', 'fg']) for (const [k, a] of [...A[kind]]) {
+        if (a.custom) A[kind].delete(k); else if (a.blob) {a.blob = null; a.img = a.orig;}
+      }
+      if (!A.bg.has(st.bg)) st.bg = 'MoodleMood1.png';
+      if (!A.fg.has(st.fg)) st.fg = 'MoodleSad.png';
+      status('Assets reset.'); refresh();
+    };
+
+    /* ---------- boot ---------- */
+    (async () => {
+      status('Loading assets from the wiki…');
+      const all = [...A.bg.values(), ...A.fg.values()];
+      await Promise.all(all.map(async a => {a.img = a.orig = await loadImg(a.url);}));
+      const bad = all.filter(a => !a.img).length;
+      status(bad ? `${bad} assets failed to load (offline?).` : '');
+      refresh(); requestAnimationFrame(loop);
+    })();
+    refresh();
+  </script>
+</body>
+
+</html>
